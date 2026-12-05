@@ -1,0 +1,128 @@
+# 合成示例，不是可用订阅。
+# 密码、UUID、服务器域名、订阅链接和 token 都是假的，用来演示脱敏。
+# 这份配置故意踩中常见风险：IPv6 + TUN、没有 proxy-server-nameserver、
+# HTTP 健康检查、load-balance，以及所有节点共用一台 server。
+
+mixed-port: 7897
+allow-lan: false
+mode: rule
+log-level: warning
+ipv6: true
+external-controller: 127.0.0.1:9090
+secret: controller-secret-EXAMPLE
+
+tun:
+  enable: true
+  stack: mixed
+  auto-route: true
+  strict-route: false
+  dns-hijack:
+    - any:53
+
+dns:
+  enable: true
+  ipv6: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  nameserver:
+    - https://doh.pub/dns-query
+  fallback:
+    - https://dns.google/dns-query
+
+proxies:
+  - name: node-a
+    type: ss
+    server: edge-01.synthetic-airport.test
+    port: 12001
+    cipher: aes-256-gcm
+    password: S3cr3t-Password-DoNotLeak
+  - name: node-b
+    type: vmess
+    server: edge-01.synthetic-airport.test
+    port: 12002
+    uuid: aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee
+    alterId: 0
+    cipher: auto
+    tls: true
+  - name: node-c
+    type: trojan
+    server: edge-01.synthetic-airport.test
+    port: 12003
+    password: Trojan-Password-DoNotLeak
+    sni: edge-01.synthetic-airport.test
+  - name: node-d
+    type: vless
+    server: edge-01.synthetic-airport.test
+    port: 12004
+    uuid: 11111111-2222-4333-8444-555555555555
+    tls: true
+  - name: node-e
+    type: ss
+    server: edge-01.synthetic-airport.test
+    port: 12005
+    cipher: chacha20-ietf-poly1305
+    password: S3cr3t-Password-DoNotLeak
+  - name: node-f
+    type: trojan
+    server: edge-01.synthetic-airport.test
+    port: 12006
+    password: Trojan-Password-DoNotLeak
+  - name: node-g
+    type: ss
+    server: edge-01.synthetic-airport.test
+    port: 12007
+    cipher: aes-256-gcm
+    password: S3cr3t-Password-DoNotLeak
+  - name: node-h
+    type: vmess
+    server: edge-01.synthetic-airport.test
+    port: 12008
+    uuid: aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee
+    alterId: 0
+    cipher: auto
+
+proxy-groups:
+  - name: PROXY
+    type: select
+    proxies:
+      - AUTO
+      - FALLBACK
+      - DIRECT
+  - name: AUTO
+    type: load-balance
+    strategy: round-robin
+    url: http://www.gstatic.com/generate_204
+    interval: 300
+    proxies:
+      - node-a
+      - node-b
+      - node-c
+      - node-d
+      - node-e
+      - node-f
+      - node-g
+      - node-h
+  - name: FALLBACK
+    type: url-test
+    url: https://www.gstatic.com/generate_204
+    interval: 300
+    tolerance: 50
+    proxies:
+      - node-a
+      - node-b
+      - DIRECT
+
+proxy-providers:
+  airport:
+    type: http
+    url: https://sub.synthetic-airport.test/api/v1/client/subscribe?token=tok_live_EXAMPLETOKEN123
+    interval: 3600
+    path: ./providers/airport.yaml
+    health-check:
+      enable: true
+      url: http://cp.cloudflare.com/generate_204
+      interval: 300
+
+rules:
+  - GEOIP,cn,DIRECT
+  - MATCH,PROXY
